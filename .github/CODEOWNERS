@@ -1,0 +1,53 @@
+# Replace @handle-placeholder with each developer's GitHub username
+
+# Integrator (frozen / shared files)
+/backend/prisma/                  @integrator
+/backend/src/index.ts             @integrator
+/backend/src/app.ts               @integrator
+/backend/src/config/              @integrator
+/backend/src/lib/                 @integrator
+/backend/src/types/               @integrator
+/frontend/src/types/              @integrator
+/dashboard/src/types/             @integrator
+/docs/                            @integrator
+/.github/                         @integrator
+/.coderabbit.yaml                 @integrator
+/README.md                        @integrator
+
+# B1 Mkiyas (Auth, roles, admin user API)
+/backend/src/modules/auth/        @mkiyas
+/backend/src/modules/admin/       @mkiyas
+/backend/src/middleware/auth.ts   @mkiyas
+
+# B2 Natnael (Subjects & materials)
+/backend/src/modules/subjects/    @natnael
+/backend/src/modules/materials/   @natnael
+
+# B3 Samrawit (AI study modes & generations)
+/backend/src/modules/ai/          @samrawit
+/backend/src/modules/generations/ @samrawit
+
+# B4 Hanamariam (Young-learner content & seed)
+/backend/src/modules/young/       @hanamariam
+/backend/scripts/seed-young-content.ts @hanamariam
+
+# F1 Jennifer (Shared UI, auth pages, parent/teacher, admin dashboard)
+/frontend/src/components/ui/      @jennifer
+/frontend/src/lib/api/            @jennifer
+/frontend/src/styles/             @jennifer
+/frontend/src/app/(auth)/         @jennifer
+/frontend/src/app/(parent-teacher)/ @jennifer
+/frontend/src/middleware.ts       @jennifer
+/frontend/src/mocks/auth.ts       @jennifer
+/frontend/src/mocks/guardian.ts   @jennifer
+/dashboard/src/                   @jennifer
+
+# F2 Ephrata (Student section)
+/frontend/src/app/(student)/      @ephrata
+/frontend/src/components/student/ @ephrata
+/frontend/src/mocks/student.ts    @ephrata
+
+# F3 Hanna (Young-learner section)
+/frontend/src/app/(young)/        @hanna
+/frontend/src/components/young/   @hanna
+/frontend/src/mocks/young.ts      @hanna
