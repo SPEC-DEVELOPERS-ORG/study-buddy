@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  YOUNG_LEARNER
+  PARENT
+  TEACHER
+  ADMIN
+}
+
+enum StudyMode {
+  NOTES
+  EXAM_QUESTIONS
+  MCQ_QUIZ
+  SUMMARY
+  CODE_EXPLANATION
+  PRACTICE_PROBLEMS
+  SOLVE_ASSIGNMENT
+  LECTURE_SLIDES
+  FLASHCARDS
+  CONCEPT_MAP
+}
+
+enum MaterialType {
+  TEXT
+  CODE
+  PDF
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum Length {
+  SHORT
+  MEDIUM
+  LONG
+}
+
+enum LearnerLevel {
+  TEEN
+  UNIVERSITY
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  MATCH
+  SPELLING
+}
+
+enum AgeBand {
+  AGE_5_7
+  AGE_8_10
+  AGE_11_12
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  username     String?  @unique
+  passwordHash String
+  role         Role
+  isActive     Boolean  @default(true)
+  ageBand      AgeBand?
+  guardianId   String?
+  createdAt    DateTime @default(now())
+
+  guardian User?  @relation("GuardianChildren", fields: [guardianId], references: [id], onDelete: SetNull)
+  children User[] @relation("GuardianChildren")
+
+  subjects          Subject[]
+  materials         Material[]
+  generations       Generation[]
+  lessonCompletions LessonCompletion[]
+  quizAttempts      QuizAttempt[]
+  progress          Progress?
+  userBadges        UserBadge[]
+
+  @@index([guardianId])
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  name      String
+  ownerId   String?
+  createdAt DateTime @default(now())
+
+  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  materials   Material[]
+  generations Generation[]
+  lessons     Lesson[]
+  quizzes     Quiz[]
+
+  @@index([ownerId])
+}
+
+model Material {
+  id        String       @id @default(cuid())
+  ownerId   String
+  subjectId String
+  title     String
+  type      MaterialType
+  language  String?
+  content   String
+  fileName  String?
+  truncated Boolean      @default(false)
+  createdAt DateTime     @default(now())
+
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  subject     Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  generations Generation[]
+
+  @@index([ownerId])
+  @@index([subjectId])
+}
+
+model Generation {
+  id           String       @id @default(cuid())
+  ownerId      String
+  subjectId    String?
+  materialId   String?
+  title        String
+  mode         StudyMode
+  difficulty   Difficulty
+  length       Length
+  learnerLevel LearnerLevel
+  format       String
+  content      Json
+  createdAt    DateTime     @default(now())
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  subject  Subject?  @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  material Material? @relation(fields: [materialId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId])
+  @@index([subjectId])
+  @@index([ownerId, createdAt])
+}
+
+model Lesson {
+  id          String  @id @default(cuid())
+  subjectId   String
+  title       String
+  order       Int
+  ageBand     AgeBand
+  blocks      Json
+  isPublished Boolean @default(false)
+
+  subject     Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  completions LessonCompletion[]
+  quizzes     Quiz[]
+
+  @@index([subjectId])
+}
+
+model LessonCompletion {
+  id          String   @id @default(cuid())
+  userId      String
+  lessonId    String
+  completedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+}
+
+model Quiz {
+  id          String  @id @default(cuid())
+  subjectId   String
+  lessonId    String?
+  title       String
+  isPublished Boolean @default(false)
+
+  subject   Subject       @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  lesson    Lesson?       @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  questions Question[]
+  attempts  QuizAttempt[]
+
+  @@index([subjectId])
+}
+
+model Question {
+  id          String       @id @default(cuid())
+  quizId      String
+  order       Int
+  type        QuestionType
+  prompt      String
+  options     Json
+  answer      Json
+  explanation String
+
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id            String   @id @default(cuid())
+  userId        String
+  quizId        String
+  score         Int
+  total         Int
+  pointsAwarded Int
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([quizId])
+}
+
+model Progress {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  points         Int       @default(0)
+  level          Int       @default(1)
+  streakDays     Int       @default(0)
+  lastActiveDate DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Badge {
+  id          String @id @default(cuid())
+  code        String @unique
+  name        String
+  description String
+  icon        String
+
+  userBadges UserBadge[]
+}
+
+model UserBadge {
+  id       String   @id @default(cuid())
+  userId   String
+  badgeId  String
+  earnedAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge Badge @relation(fields: [badgeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+}
