@@ -1,39 +1,68 @@
-# Study Buddy
+# JU StudyBuddy
 
-A study companion that helps students learn together, stay motivated, and track their progress.
+AI-assisted learning platform with two pathways: **Young Learners** and **Teens / University Students**.
 
-## Overview
+## Architecture
 
-Study Buddy supports more effective and collaborative studying:
-
-- **Study groups** — find partners and form groups by subject or goal.
-- **Sessions & planning** — schedule study sessions and set goals.
-- **Shared resources** — notes, flashcards, and materials in one place.
-- **Progress tracking** — stay accountable and measure improvement.
-
-## Status
-
-🚧 Early development — structure and features are being defined.
-
-## Getting Started
-
-Setup and usage instructions will be added as the project evolves.
-
-## Maintained by
-
-[SPEC Developers](https://github.com/SPEC-DEVELOPERS-ORG)
-
-## Project Structure
-
-This project is organized as a monorepo with three applications sharing **one** centralized backend:
+This is a monorepo with three applications sharing **one** centralized backend:
 
 ```
 study-buddy/
-├── backend/     # Database, auth, shared services, APIs, core business logic (single source of truth)
-├── dashboard/   # Admin dashboard — own env config, administrative operations
-└── frontend/    # User-facing app — user interactions and role-based access control (RBAC)
+├── backend/     # Express + TypeScript + Prisma (port 4000, single source of truth)
+├── frontend/    # Next.js user-facing app with RBAC (port 3000)
+└── dashboard/   # Next.js admin-only dashboard (port 3001)
 ```
 
-> **Important:** The dashboard and frontend both connect to the **same** backend. Do not create separate backends for them.
+## Setup (All Three Apps)
 
-Mentors initialize each of the three applications and keep the implementation clean.
+1. **Clone and switch to `staging`**:
+   ```bash
+   git clone <repo-url>
+   cd study-buddy
+   git switch staging
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   cd backend && npm ci
+   cd ../frontend && npm ci
+   cd ../dashboard && npm ci
+   ```
+
+3. **Configure environment files** (copy each `.env.example` to `.env` or `.env.local`):
+   - `backend/.env` — set `PORT=4000`, `DATABASE_URL` (Neon PostgreSQL), `AUTH_SECRET` (16+ chars), `GEMINI_API_KEY` (optional if `AI_MOCK=true`), `GEMINI_MODEL=gemini-2.5-flash`, `AI_MOCK=true`, `CORS_ORIGINS=http://localhost:3000,http://localhost:3001`.
+   - `frontend/.env.local` — set `NEXT_PUBLIC_API_URL=http://localhost:4000`, `NEXT_PUBLIC_DASHBOARD_URL=http://localhost:3001`.
+   - `dashboard/.env.local` — set `NEXT_PUBLIC_API_URL=http://localhost:4000`, `NEXT_PUBLIC_FRONTEND_URL=http://localhost:3000`.
+
+4. **Database setup (Neon PostgreSQL)**:
+   - Create a free Neon database (or branch) at [neon.tech](https://neon.tech) and copy the pooled/direct connection string into `backend/.env` as `DATABASE_URL`.
+   - Generate Prisma client, run migrations, and seed:
+     ```bash
+     cd backend
+     npx prisma generate
+     npx prisma migrate dev --name init
+     npm run db:seed
+     ```
+
+5. **Start the dev servers**:
+   ```bash
+   # Terminal 1 (port 4000)
+   cd backend && npm run dev
+
+   # Terminal 2 (port 3000)
+   cd frontend && npm run dev
+
+   # Terminal 3 (port 3001)
+   cd dashboard && npm run dev
+   ```
+   Verify the backend is running by visiting `http://localhost:4000/api/health`.
+
+## Documentation & Workflow
+
+- [API Contract](docs/api-contract.md)
+- [Git Workflow & Collaboration Standard](docs/git-workflow.md)
+
+### Branching Rules
+- `staging` is the integration branch (default). Create feature branches from `staging`: `feat/<name>`.
+- Open PRs into `staging`. Never branch from or PR into `main`.
+- Only edit the folders you own; frozen files are managed by the Integrator.
