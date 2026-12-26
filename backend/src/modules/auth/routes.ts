@@ -92,5 +92,7 @@ router.get("/me", requireUser, async (req, res) => {
   if (!user) throw new HttpError(401, "UNAUTHORIZED", "Please log in");
   res.status(200).json({ user });
 });
+import { AgeBand } from "@prisma/client";
+import { requireRole } from "../../middleware/auth";
 
 export default router;
