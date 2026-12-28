@@ -6,6 +6,8 @@ import { HttpError } from "../../lib/errors";
 import { requireUser } from "../../middleware/auth";
 import { hashPassword, verifyPassword } from "./password";
 import { COOKIE_NAME, cookieOptions, SESSION_MAX_AGE, signSession } from "./session";
+import AgeBand from "@prisma/client";
+import { requireRole } from "../../middleware/auth";
 
 const router = Router();
 
@@ -91,5 +93,43 @@ router.get("/me", requireUser, async (req, res) => {
   });
   if (!user) throw new HttpError(401, "UNAUTHORIZED", "Please log in");
   res.status(200).json({ user });
+});
+// child
+const childSchema = z.object({
+  name: z.string().trim().min(1),
+  username: z.string().trim().toLowerCase().min(3).max(30),
+  password: z.string().min(4).max(72), // PIN or password
+  ageBand: z.nativeEnum(AgeBand),
+});
+
+const childFields = { id: true, name: true, username: true, role: true, ageBand: true } as const;
+
+router.post("/children", requireRole("PARENT", "TEACHER"), async (req, res) => {
+  const { password, ...data } = parse(childSchema, req.body);
+
+  if (await prisma.user.findUnique({ where: { username: data.username } })) {
+    throw new HttpError(409, "USERNAME_TAKEN", "Username is already taken");
+  }
+
+  const child = await prisma.user.create({
+    data: {
+      ...data,
+      role: "YOUNG_LEARNER",
+      guardianId: req.user!.userId,
+      passwordHash: await hashPassword(password),
+    },
+    select: childFields,
+  });
+
+  res.status(201).json({ child });
+});
+
+router.get("/children", requireRole("PARENT", "TEACHER"), async (req, res) => {
+  const children = await prisma.user.findMany({
+    where: { guardianId: req.user!.userId },
+    select: childFields,
+    orderBy: { createdAt: "asc" },
+  });
+  res.status(200).json({ children });
 });
 export default router;
