@@ -5,13 +5,13 @@ import type { SessionUser } from "../../types";
 export const COOKIE_NAME = "sb_session";
 
 export const cookieOptions: CookieOptions = {
-  httpOnly: true, // browser JS can't read it
+  httpOnly: true,
   sameSite: "lax",
   secure: process.env.NODE_ENV === "production",
   path: "/",
 };
 
-export const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // ms
+export const SESSION_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 
 function getSecret(): Uint8Array {
   const secret = process.env.AUTH_SECRET;
