@@ -9,7 +9,14 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   try {
     const token = req.cookies?.[COOKIE_NAME];
     if (!token) throw new Error("No token");
-    req.user = await verifySession(token);
+
+    const session = await verifySession(token);
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { role: true, isActive: true },
+    });
+    if (!user?.isActive) throw new Error("Inactive");
+    req.user = { userId: session.userId, role: user.role };
   } catch {
     res.status(401).json({
       error: { code: "UNAUTHORIZED", message: "Please log in" },

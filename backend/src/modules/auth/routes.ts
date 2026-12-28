@@ -6,7 +6,7 @@ import { HttpError } from "../../lib/errors";
 import { requireUser } from "../../middleware/auth";
 import { hashPassword, verifyPassword } from "./password";
 import { COOKIE_NAME, cookieOptions, SESSION_MAX_AGE, signSession } from "./session";
-import AgeBand from "@prisma/client";
+import { AgeBand } from "../../../generated/prisma/client";
 import { requireRole } from "../../middleware/auth";
 
 const router = Router();
@@ -76,7 +76,13 @@ router.post("/login", loginLimiter, async (req, res) => {
     throw new HttpError(401, "INVALID_CREDENTIALS", "Wrong login or password");
   }
 
-  const { passwordHash, isActive, ...user } = found;
+  const user = {
+    id: found.id,
+    name: found.name,
+    email: found.email,
+    username: found.username,
+    role: found.role,
+  };
   await startSession(res, user);
   res.status(200).json({ user });
 });
@@ -97,7 +103,7 @@ router.get("/me", requireUser, async (req, res) => {
 // child
 const childSchema = z.object({
   name: z.string().trim().min(1),
-  username: z.string().trim().toLowerCase().min(3).max(30),
+  username: z.string().trim().toLowerCase().optional(),
   password: z.string().min(4).max(72), // PIN or password
   ageBand: z.nativeEnum(AgeBand),
 });
