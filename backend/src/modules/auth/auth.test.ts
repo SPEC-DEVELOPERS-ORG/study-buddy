@@ -9,7 +9,7 @@ const db = vi.hoisted(() => {
 });
 vi.mock("../../lib/prisma", () => ({ prisma: db }));
 
-import app from "../../app";
+import { app } from "../../app";
 import { assertCanViewChild } from "../../middleware/auth";
 import { hashPassword, verifyPassword } from "./password";
 import { signSession, verifySession } from "./session";

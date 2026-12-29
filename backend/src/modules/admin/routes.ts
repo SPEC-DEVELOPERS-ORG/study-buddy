@@ -63,7 +63,7 @@ router.patch("/users/:id", requireRole("ADMIN"), async (req, res) => {
 
   const id = String(req.params.id);
   if (id === req.user!.userId && result.data.isActive === false) {
-    throw new HttpError(403, "FORBIDDEN", "You cannot deactivate your own account");
+    throw new HttpError(400, "VALIDATION_ERROR", "You cannot deactivate your own account");
   }
 
   if (!(await prisma.user.findUnique({ where: { id } }))) {
