@@ -11,7 +11,23 @@ import { requireRole } from "../../middleware/auth";
 
 const router = Router();
 
-const publicFields = { id: true, name: true, email: true, username: true, role: true } as const;
+const registerFields = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  isActive: true,
+  createdAt: true,
+} as const;
+const sessionFields = {
+  id: true,
+  name: true,
+  email: true,
+  username: true,
+  role: true,
+  ageBand: true,
+  isActive: true,
+} as const;
 
 const registerSchema = z.object({
   name: z.string().trim().min(1),
@@ -22,8 +38,15 @@ const registerSchema = z.object({
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().optional(),
-  username: z.string().trim().optional(),
+  username: z.string().trim().toLowerCase().optional(),
   password: z.string().min(1),
+});
+
+const childSchema = z.object({
+  name: z.string().trim().min(1),
+  username: z.string().trim().toLowerCase().min(3).max(30),
+  password: z.string().min(4).max(72),
+  ageBand: z.nativeEnum(AgeBand),
 });
 
 function parse<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> {
@@ -44,12 +67,12 @@ router.post("/register", async (req, res) => {
   const { password, ...data } = parse(registerSchema, req.body);
 
   if (await prisma.user.findUnique({ where: { email: data.email } })) {
-    throw new HttpError(409, "EMAIL_TAKEN", "Email is already registered");
+    throw new HttpError(409, "EMAIL_EXISTS", "Email is already registered");
   }
 
   const user = await prisma.user.create({
     data: { ...data, passwordHash: await hashPassword(password) },
-    select: publicFields,
+    select: registerFields,
   });
 
   await startSession(res, user);
@@ -64,16 +87,20 @@ const loginLimiter = rateLimit({
 
 router.post("/login", loginLimiter, async (req, res) => {
   const { email, username, password } = parse(loginSchema, req.body);
-  if (!email && !username)
+  if (!email && !username) {
     throw new HttpError(400, "VALIDATION_ERROR", "Email or username is required");
+  }
 
   const found = await prisma.user.findUnique({
     where: email ? { email } : { username: username! },
-    select: { ...publicFields, passwordHash: true, isActive: true },
+    select: { ...sessionFields, passwordHash: true },
   });
 
-  if (!found || !found.isActive || !(await verifyPassword(password, found.passwordHash))) {
+  if (!found || !(await verifyPassword(password, found.passwordHash))) {
     throw new HttpError(401, "INVALID_CREDENTIALS", "Wrong login or password");
+  }
+  if (!found.isActive) {
+    throw new HttpError(403, "ACCOUNT_INACTIVE", "This account is disabled");
   }
 
   const user = {
@@ -82,7 +109,10 @@ router.post("/login", loginLimiter, async (req, res) => {
     email: found.email,
     username: found.username,
     role: found.role,
+    ageBand: found.ageBand,
+    isActive: found.isActive,
   };
+
   await startSession(res, user);
   res.status(200).json({ user });
 });
@@ -93,28 +123,19 @@ router.post("/logout", (_req, res) => {
 });
 
 router.get("/me", requireUser, async (req, res) => {
-  const user = await prisma.user.findFirst({
-    where: { id: req.user!.userId, isActive: true },
-    select: publicFields,
+  const user = await prisma.user.findUnique({
+    where: { id: req.user!.userId },
+    select: sessionFields,
   });
   if (!user) throw new HttpError(401, "UNAUTHORIZED", "Please log in");
   res.status(200).json({ user });
 });
-// child
-const childSchema = z.object({
-  name: z.string().trim().min(1),
-  username: z.string().trim().toLowerCase().optional(),
-  password: z.string().min(4).max(72), // PIN or password
-  ageBand: z.nativeEnum(AgeBand),
-});
-
-const childFields = { id: true, name: true, username: true, role: true, ageBand: true } as const;
 
 router.post("/children", requireRole("PARENT", "TEACHER"), async (req, res) => {
   const { password, ...data } = parse(childSchema, req.body);
 
   if (await prisma.user.findUnique({ where: { username: data.username } })) {
-    throw new HttpError(409, "USERNAME_TAKEN", "Username is already taken");
+    throw new HttpError(409, "USERNAME_EXISTS", "Username is already taken");
   }
 
   const child = await prisma.user.create({
@@ -124,18 +145,40 @@ router.post("/children", requireRole("PARENT", "TEACHER"), async (req, res) => {
       guardianId: req.user!.userId,
       passwordHash: await hashPassword(password),
     },
-    select: childFields,
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      role: true,
+      ageBand: true,
+      guardianId: true,
+      createdAt: true,
+    },
   });
 
   res.status(201).json({ child });
 });
 
 router.get("/children", requireRole("PARENT", "TEACHER"), async (req, res) => {
-  const children = await prisma.user.findMany({
+  const rows = await prisma.user.findMany({
     where: { guardianId: req.user!.userId },
-    select: childFields,
+    select: {
+      id: true,
+      name: true,
+      username: true,
+      ageBand: true,
+      progress: { select: { points: true, level: true, lastActiveDate: true } },
+    },
     orderBy: { createdAt: "asc" },
   });
+
+  const children = rows.map(({ progress, ...child }) => ({
+    ...child,
+    points: progress?.points ?? 0,
+    level: progress?.level ?? 1,
+    lastActiveDate: progress?.lastActiveDate ?? null,
+  }));
+
   res.status(200).json({ children });
 });
 export default router;
