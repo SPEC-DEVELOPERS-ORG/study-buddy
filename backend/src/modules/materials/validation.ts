@@ -18,7 +18,8 @@ export const createMaterialSchema = z.object({
     .string()
     .trim()
     .min(1, "Title is required")
-    .max(MATERIAL_TITLE_MAX_LENGTH, `Title must be at most ${MATERIAL_TITLE_MAX_LENGTH} characters`),
+    .max(MATERIAL_TITLE_MAX_LENGTH, `Title must be at most ${MATERIAL_TITLE_MAX_LENGTH} characters`)
+    .refine((value) => !value.includes("\u0000"), "Title cannot contain NUL characters"),
   type: z.enum(["TEXT", "CODE"]),
   content: z
     .string()
@@ -27,7 +28,8 @@ export const createMaterialSchema = z.object({
     .max(
       MATERIAL_CONTENT_MAX_LENGTH,
       `Content must be at most ${MATERIAL_CONTENT_MAX_LENGTH} characters`,
-    ),
+    )
+    .refine((value) => !value.includes("\u0000"), "Content cannot contain NUL characters"),
   language: z
     .string()
     .trim()
@@ -36,6 +38,7 @@ export const createMaterialSchema = z.object({
       MATERIAL_LANGUAGE_MAX_LENGTH,
       `Language must be at most ${MATERIAL_LANGUAGE_MAX_LENGTH} characters`,
     )
+    .refine((value) => !value.includes("\u0000"), "Language cannot contain NUL characters")
     .optional(),
 });
 
@@ -46,6 +49,7 @@ export const uploadMaterialFieldsSchema = z.object({
     .trim()
     .min(1, "Title cannot be empty")
     .max(MATERIAL_TITLE_MAX_LENGTH, `Title must be at most ${MATERIAL_TITLE_MAX_LENGTH} characters`)
+    .refine((value) => !value.includes("\u0000"), "Title cannot contain NUL characters")
     .optional(),
 });
 

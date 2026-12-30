@@ -6,15 +6,26 @@ import type { Role, SessionUser } from "../../../types";
 
 let currentUser: SessionUser | undefined;
 
-const prismaMock = vi.hoisted(() => ({
-  subject: {
-    findMany: vi.fn(),
-    findUnique: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-}));
+const prismaMock = vi.hoisted(() => {
+  const mock = {
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
+    subject: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    material: {
+      count: vi.fn(),
+    },
+  };
+  mock.$transaction.mockImplementation(async (callback: (tx: typeof mock) => unknown) =>
+    callback(mock),
+  );
+  return mock;
+});
 
 vi.mock("../../../lib/prisma", () => ({
   prisma: prismaMock,
@@ -72,6 +83,9 @@ describe("subjects routes", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(
+      async (callback: (tx: typeof prismaMock) => unknown) => callback(prismaMock),
+    );
     currentUser = undefined;
   });
 
@@ -147,11 +161,8 @@ describe("subjects routes", () => {
     expect(patchRes.status).toBe(200);
     expect(patchRes.body.subject.name).toBe("Cell Biology");
 
-    prismaMock.subject.findUnique.mockResolvedValue({
-      id: "sub-1",
-      ownerId: "student-a",
-      _count: { materials: 1 },
-    });
+    prismaMock.$queryRaw.mockResolvedValue([{ id: "sub-1", ownerId: "student-a" }]);
+    prismaMock.material.count.mockResolvedValue(1);
     const conflictRes = await request(app).delete("/api/subjects/sub-1");
     expect(conflictRes.status).toBe(409);
     expect(conflictRes.body.error.code).toBe("SUBJECT_HAS_MATERIALS");

@@ -44,6 +44,22 @@ function getAuthenticatedUserId(req: Request): string {
   return req.user.userId;
 }
 
+const MULTIPART_PARSE_ERROR_MESSAGES = new Set([
+  "Malformed part header",
+  "Unexpected end of form",
+  "Unexpected end of file",
+]);
+
+function isMultipartParseError(err: unknown): err is Error {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+  return (
+    err.message.startsWith("Multipart:") ||
+    MULTIPART_PARSE_ERROR_MESSAGES.has(err.message)
+  );
+}
+
 function handlePdfUpload(req: Request, res: Response, next: NextFunction): void {
   upload.single("file")(req, res, (err: unknown) => {
     if (!err) {
@@ -57,6 +73,11 @@ function handlePdfUpload(req: Request, res: Response, next: NextFunction): void 
         return;
       }
       next(new HttpError(400, "VALIDATION_ERROR", err.message));
+      return;
+    }
+
+    if (isMultipartParseError(err)) {
+      next(new HttpError(400, "VALIDATION_ERROR", "Malformed multipart upload request"));
       return;
     }
 

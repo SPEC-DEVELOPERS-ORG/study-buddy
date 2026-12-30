@@ -36,6 +36,7 @@ import {
   deriveTitleFromFileName,
   MATERIAL_CONTENT_MAX_LENGTH,
   MATERIAL_TITLE_MAX_LENGTH,
+  uploadMaterialFieldsSchema,
 } from "../validation";
 
 function buildMinimalPdf(text?: string): Buffer {
@@ -108,6 +109,40 @@ describe("materials validation", () => {
         type: "CODE",
         content: "x".repeat(MATERIAL_CONTENT_MAX_LENGTH + 1),
         language: "typescript",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("rejects NUL characters in persisted material text fields", () => {
+    expect(
+      createMaterialSchema.safeParse({
+        subjectId: "sub-1",
+        title: "Note\u0000s",
+        type: "TEXT",
+        content: "Valid",
+      }).success,
+    ).toBe(false);
+    expect(
+      createMaterialSchema.safeParse({
+        subjectId: "sub-1",
+        title: "Valid",
+        type: "TEXT",
+        content: "Hello\u0000World",
+      }).success,
+    ).toBe(false);
+    expect(
+      createMaterialSchema.safeParse({
+        subjectId: "sub-1",
+        title: "Valid",
+        type: "CODE",
+        content: "console.log(1);",
+        language: "js\u0000",
+      }).success,
+    ).toBe(false);
+    expect(
+      uploadMaterialFieldsSchema.safeParse({
+        subjectId: "sub-1",
+        title: "Slide\u0000Deck",
       }).success,
     ).toBe(false);
   });

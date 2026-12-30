@@ -131,34 +131,32 @@ export async function deleteSubject(
   subjectId: string,
   force: boolean,
 ): Promise<{ deleted: true }> {
-  const existing = await prisma.subject.findUnique({
-    where: { id: subjectId },
-    select: {
-      id: true,
-      ownerId: true,
-      _count: {
-        select: { materials: true },
-      },
-    },
+  await prisma.$transaction(async (tx) => {
+    // Lock the subject row so concurrent material inserts wait before FK validation.
+    const rows = await tx.$queryRaw<Array<{ id: string; ownerId: string | null }>>`
+      SELECT id, "ownerId" FROM "Subject" WHERE id = ${subjectId} FOR UPDATE
+    `;
+    const existing = rows[0];
+
+    if (!existing) {
+      throw new HttpError(404, "NOT_FOUND", "Subject not found");
+    }
+
+    if (!canManageSubject(user, existing.ownerId)) {
+      throw new HttpError(403, "FORBIDDEN", "You do not have permission to delete this subject");
+    }
+
+    const materialCount = await tx.material.count({ where: { subjectId } });
+    if (materialCount > 0 && !force) {
+      throw new HttpError(
+        409,
+        "SUBJECT_HAS_MATERIALS",
+        "Subject still contains materials. Pass force=true to delete it and its materials.",
+      );
+    }
+
+    await tx.subject.delete({ where: { id: subjectId } });
   });
-
-  if (!existing) {
-    throw new HttpError(404, "NOT_FOUND", "Subject not found");
-  }
-
-  if (!canManageSubject(user, existing.ownerId)) {
-    throw new HttpError(403, "FORBIDDEN", "You do not have permission to delete this subject");
-  }
-
-  if (existing._count.materials > 0 && !force) {
-    throw new HttpError(
-      409,
-      "SUBJECT_HAS_MATERIALS",
-      "Subject still contains materials. Pass force=true to delete it and its materials.",
-    );
-  }
-
-  await prisma.subject.delete({ where: { id: subjectId } });
 
   return { deleted: true };
 }

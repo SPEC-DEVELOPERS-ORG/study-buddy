@@ -2,15 +2,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../../lib/errors";
 import type { SessionUser } from "../../../types";
 
-const prismaMock = vi.hoisted(() => ({
-  subject: {
-    findMany: vi.fn(),
-    findUnique: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-}));
+const prismaMock = vi.hoisted(() => {
+  const mock = {
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
+    subject: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    material: {
+      count: vi.fn(),
+    },
+  };
+  mock.$transaction.mockImplementation(async (callback: (tx: typeof mock) => unknown) =>
+    callback(mock),
+  );
+  return mock;
+});
 
 vi.mock("../../../lib/prisma", () => ({
   prisma: prismaMock,
@@ -27,6 +38,7 @@ import {
   deleteSubjectQuerySchema,
   SUBJECT_NAME_MAX_LENGTH,
   subjectScopeSchema,
+  updateSubjectSchema,
 } from "../validation";
 
 const studentA: SessionUser = { userId: "student-a", role: "STUDENT" };
@@ -43,6 +55,11 @@ describe("subjects validation", () => {
     ).toBe(false);
   });
 
+  it("rejects NUL characters in subject names for create and update", () => {
+    expect(createSubjectSchema.safeParse({ name: "Bio\u0000logy" }).success).toBe(false);
+    expect(updateSubjectSchema.safeParse({ name: "Math\u0000" }).success).toBe(false);
+  });
+
   it("defaults scope to mine and parses force query flag", () => {
     expect(subjectScopeSchema.parse(undefined)).toBe("mine");
     expect(subjectScopeSchema.parse("platform")).toBe("platform");
@@ -55,6 +72,9 @@ describe("subjects validation", () => {
 describe("subjects service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    prismaMock.$transaction.mockImplementation(
+      async (callback: (tx: typeof prismaMock) => unknown) => callback(prismaMock),
+    );
   });
 
   it("lists caller's personal subjects with material counts", async () => {
@@ -153,6 +173,7 @@ describe("subjects service", () => {
 
   it("returns 404 when updating or deleting a missing subject", async () => {
     prismaMock.subject.findUnique.mockResolvedValue(null);
+    prismaMock.$queryRaw.mockResolvedValue([]);
 
     await expect(updateSubject(studentA, "missing", { name: "X" })).rejects.toBeInstanceOf(
       HttpError,
@@ -161,19 +182,29 @@ describe("subjects service", () => {
       status: 404,
       code: "NOT_FOUND",
     });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.subject.delete).not.toHaveBeenCalled();
+  });
+
+  it("forbids deleting another student's subject inside the transaction", async () => {
+    prismaMock.$queryRaw.mockResolvedValue([{ id: "sub-1", ownerId: studentA.userId }]);
+
+    await expect(deleteSubject(studentB, "sub-1", true)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+    });
+    expect(prismaMock.subject.delete).not.toHaveBeenCalled();
   });
 
   it("returns 409 when deleting a subject with materials unless force=true", async () => {
-    prismaMock.subject.findUnique.mockResolvedValue({
-      id: "sub-1",
-      ownerId: studentA.userId,
-      _count: { materials: 2 },
-    });
+    prismaMock.$queryRaw.mockResolvedValue([{ id: "sub-1", ownerId: studentA.userId }]);
+    prismaMock.material.count.mockResolvedValue(2);
 
     await expect(deleteSubject(studentA, "sub-1", false)).rejects.toMatchObject({
       status: 409,
       code: "SUBJECT_HAS_MATERIALS",
     });
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
     expect(prismaMock.subject.delete).not.toHaveBeenCalled();
 
     prismaMock.subject.delete.mockResolvedValue({ id: "sub-1" });

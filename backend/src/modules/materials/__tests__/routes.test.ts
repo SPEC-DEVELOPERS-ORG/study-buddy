@@ -228,4 +228,16 @@ describe("materials routes", () => {
     expect(okRes.body.material.type).toBe("PDF");
     expect(okRes.body.material.fileName).toBe("slides.pdf");
   });
+
+  it("returns 400 VALIDATION_ERROR for malformed multipart uploads without a boundary", async () => {
+    currentUser = { userId: "student-a", role: "STUDENT" };
+
+    const res = await request(app)
+      .post("/api/materials/upload")
+      .set("Content-Type", "multipart/form-data")
+      .send("not-valid-multipart-data");
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe("VALIDATION_ERROR");
+  });
 });
