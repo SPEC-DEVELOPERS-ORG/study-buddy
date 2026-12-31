@@ -3,11 +3,10 @@ import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../lib/errors";
-import { requireUser } from "../../middleware/auth";
+import { requireUser, requireRole } from "../../middleware/auth";
 import { hashPassword, verifyPassword } from "./password";
 import { COOKIE_NAME, cookieOptions, SESSION_MAX_AGE, signSession } from "./session";
 import { AgeBand } from "../../../generated/prisma/client";
-import { requireRole } from "../../middleware/auth";
 
 const router = Router();
 
