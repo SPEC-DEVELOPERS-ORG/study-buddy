@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import clsx from "clsx";
 import { Badge } from "./Badge";
+import { ToastProvider } from "./Toast";
 import {
   BookOpenIcon,
   ChevronDownIcon,
@@ -439,7 +440,7 @@ export function AppShell({
 
         {/* Main Content */}
         <main className="min-w-0 flex-1 px-[var(--sb-space-4)] py-[var(--sb-space-5)] sm:px-[var(--sb-space-6)] lg:px-[var(--sb-space-8)] lg:py-[var(--sb-space-6)]">
-          {children}
+          <ToastProvider variant={variant}>{children}</ToastProvider>
         </main>
       </div>
     </div>
